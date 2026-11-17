@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth, type RegisterInput } from '../auth'
-import { Button, Field, Input, Modal, Select, cn, useToast } from './ui'
+import { Button, ErrorText, Field, Icon, Input, Modal, Segmented, Select, Sketch, useToast } from './ui'
 
 const roleLabel = {
   morador: 'Morador',
@@ -11,16 +11,17 @@ const roleLabel = {
 } as const
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void }
+type Mode = 'login' | 'cadastro'
 
-// Entrar e criar conta numa janela; logado, vira um menu com nome, papel e sair
+// Entrar e criar conta numa folha; logado, vira um menu com nome, papel e sair
 export function AuthPanel({ open, onOpenChange }: Props) {
   const { user, login, register, logout } = useAuth()
   const toast = useToast()
-  const [mode, setMode] = useState<'login' | 'cadastro'>('login')
+  const [mode, setMode] = useState<Mode>('login')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  if (user) return <UserMenu name={user.name} role={roleLabel[user.role]} onLogout={() => { logout(); toast('você saiu da conta', 'info') }} />
+  if (user) return <UserMenu name={user.name} role={roleLabel[user.role]} onLogout={() => { logout(); toast('Você saiu da conta', 'info') }} />
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -33,7 +34,7 @@ export function AuthPanel({ open, onOpenChange }: Props) {
       if (mode === 'login') await login(email, password)
       else await register({ name: String(f.get('name')), email, password, role: f.get('role') as RegisterInput['role'] })
       onOpenChange(false)
-      toast(mode === 'login' ? 'você entrou' : 'conta criada, bem-vindo')
+      toast(mode === 'login' ? 'Você entrou' : 'Conta criada, bem-vindo')
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -45,45 +46,31 @@ export function AuthPanel({ open, onOpenChange }: Props) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => onOpenChange(true)}>entrar</Button>
-      <Modal
-        open={open}
-        onClose={() => onOpenChange(false)}
-        title={cadastro ? 'Criar conta' : 'Entrar'}
-        footer={
-          <>
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>cancelar</Button>
-            <Button type="submit" form="auth-form" loading={busy}>{cadastro ? 'criar conta' : 'entrar'}</Button>
-          </>
-        }
-      >
-        <div className="mb-4 inline-flex rounded-full bg-paper-2 p-0.5 font-mono text-[12px]">
-          {(['login', 'cadastro'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => { setMode(m); setError(null) }}
-              className={cn('h-7 rounded-full px-3 transition-colors', mode === m ? 'bg-ink-1 text-paper' : 'text-ink-2 hover:bg-hl')}
-            >
-              {m === 'login' ? 'já tenho conta' : 'sou novo aqui'}
-            </button>
-          ))}
-        </div>
-        <form id="auth-form" key={mode} onSubmit={onSubmit} className="flex flex-col gap-3">
+      <Button size="sm" variant="secondary" onClick={() => onOpenChange(true)}>Entrar</Button>
+      <Modal open={open} onClose={() => onOpenChange(false)} title={cadastro ? 'Criar conta' : 'Entrar'}>
+        {/* canto vazio da folha: um ramo a lápis */}
+        <Sketch name="ramo" className="absolute top-3 right-16 h-14 opacity-70" />
+        <Segmented
+          label="Entrar ou criar conta"
+          size="sm"
+          value={mode}
+          onChange={(m) => { setMode(m); setError(null) }}
+          options={[{ value: 'login', label: 'Já tenho conta' }, { value: 'cadastro', label: 'Sou novo aqui' }]}
+        />
+        <form key={mode} onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
           {cadastro && (
-            <Field label="nome">
+            <Field label="Nome">
               <Input name="name" required minLength={2} autoComplete="name" />
             </Field>
           )}
-          <Field label="email">
+          <Field label="Email">
             <Input name="email" type="email" required autoComplete="email" />
           </Field>
-          <Field label="senha" hint={cadastro ? 'Pelo menos 8 caracteres.' : undefined}>
+          <Field label="Senha" hint={cadastro ? 'Pelo menos 8 caracteres.' : undefined}>
             <Input name="password" type="password" required minLength={cadastro ? 8 : 1} autoComplete={cadastro ? 'new-password' : 'current-password'} />
           </Field>
           {cadastro && (
-            <Field label="você é">
+            <Field label="Você é">
               <Select name="role" defaultValue="morador">
                 <option value="morador">Morador, quero reportar</option>
                 <option value="adotante">Quero adotar um espaço</option>
@@ -91,7 +78,8 @@ export function AuthPanel({ open, onOpenChange }: Props) {
               </Select>
             </Field>
           )}
-          {error && <p role="alert" className="text-[15px] text-alert"><span className="font-mono text-[12px] font-bold">! </span>{error}</p>}
+          {error && <ErrorText>{error}</ErrorText>}
+          <Button type="submit" size="lg" block loading={busy} className="mt-1">{cadastro ? 'Criar conta' : 'Entrar'}</Button>
         </form>
       </Modal>
     </>
@@ -114,17 +102,18 @@ function UserMenu({ name, role, onLogout }: { name: string; role: string; onLogo
 
   return (
     <div ref={ref} className="relative">
-      <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-9 items-center gap-2 rounded-full bg-white pr-3 pl-1 text-[14px] font-medium transition-colors hover:bg-paper-2">
+        <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-ink-1 text-[12px] text-white">{name.charAt(0).toUpperCase()}</span>
         <span className="max-w-[12ch] truncate">{name.split(' ')[0]}</span>
-        <span aria-hidden className="ml-1 text-[10px]">▾</span>
-      </Button>
+        <Icon name="chevronDown" size={14} />
+      </button>
       {open && (
-        <div className="absolute top-9 right-0 z-50 flex w-60 animate-rise flex-col gap-2 rounded-lg bg-paper p-4 shadow-float">
-          <div>
-            <p className="font-display text-[22px] leading-tight">{name}</p>
-            <p className="font-mono text-[11px] tracking-[0.08em] text-ink-3 uppercase">{role}</p>
+        <div className="absolute top-11 right-0 z-50 flex w-64 animate-rise flex-col gap-4 rounded-card bg-white p-5 shadow-float">
+          <div className="flex flex-col gap-1">
+            <p className="text-[20px] leading-tight font-medium tracking-[-0.02em]">{name}</p>
+            <p className="eyebrow">{role}</p>
           </div>
-          <Button variant="link" className="self-start" onClick={onLogout}>sair da conta</Button>
+          <Button variant="secondary" size="sm" icon="logout" className="self-start bg-paper hover:bg-paper-2" onClick={onLogout}>Sair da conta</Button>
         </div>
       )}
     </div>

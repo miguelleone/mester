@@ -1,44 +1,44 @@
 import { useEffect, useState } from 'react'
 import { MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
-import { statusLabel, type Space } from '../api'
-import { statusHex, cn } from './ui'
-import { AsciiTileLayer } from './map/asciiTiles'
+import { statusLabel, type Space, type SpaceStatus } from '../api'
+import { Segmented, cn } from './ui'
+import { PixelTileLayer } from './map/pixelTiles'
 
 const RECIFE: [number, number] = [-8.0631, -34.8711]
 const TILES = import.meta.env.VITE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-// Nomes de ruas e bairros por cima do ASCII (tiles transparentes, só texto)
+// Nomes de ruas e bairros por cima dos pixels (tiles transparentes, só texto)
 const LABELS = 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png'
 const CARTO = '&copy; <a href="https://carto.com/attributions">CARTO</a>'
 
-type Mode = 'ascii' | 'ruas'
+type Mode = 'pixels' | 'ruas'
 const MODE_KEY = 'mester:mapa'
 const readMode = (): Mode => {
-  try { return localStorage.getItem(MODE_KEY) === 'ruas' ? 'ruas' : 'ascii' } catch { return 'ascii' }
+  try { return localStorage.getItem(MODE_KEY) === 'ruas' ? 'ruas' : 'pixels' } catch { return 'pixels' }
 }
 
-// Pinos [01] na cor da etapa; o selecionado inverte (tinta com texto branco)
+// Pinos: círculo numerado no tom da etapa; o selecionado cresce e ganha um anel
 const icons = new Map<string, L.DivIcon>()
-function pinIcon(label: string, color: string | null, selected = false) {
-  const key = `${label}|${color}|${selected}`
+function pinIcon(label: string, status: SpaceStatus | null, selected = false) {
+  const key = `${label}|${status}|${selected}`
   let icon = icons.get(key)
   if (!icon) {
     icon = L.divIcon({
       className: 'map-pin-anchor',
-      html: `<span class="map-pin${selected ? ' is-selected' : ''}${color ? '' : ' is-draft'}"${color ? ` style="--pin:${color}"` : ''}>[${label}]</span>`,
-      iconSize: [8 * (label.length + 2), 18],
-      iconAnchor: [4 * (label.length + 2), 9],
+      html: `<span class="map-pin ${status ? `s-${status}` : 'is-draft'}${selected ? ' is-selected' : ''}">${label}</span>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
     })
     icons.set(key, icon)
   }
   return icon
 }
 
-function AsciiTiles() {
+function PixelTiles() {
   const map = useMap()
   useEffect(() => {
-    const layer = new AsciiTileLayer({ url: TILES, attribution: OSM, maxZoom: 19, updateWhenZooming: false, keepBuffer: 3 }).addTo(map)
+    const layer = new PixelTileLayer({ url: TILES, attribution: OSM, maxZoom: 19, updateWhenZooming: false, keepBuffer: 3 }).addTo(map)
     return () => { layer.remove() }
   }, [map])
   return null
@@ -73,6 +73,8 @@ function FollowSelected({ space }: { space: Space | undefined }) {
 
 type Props = {
   spaces: Space[]
+  /** número de cada espaço (o mesmo da lista) */
+  numbers: Map<string, number>
   selectedId: string | null
   picking: boolean
   draft: { lat: number; lng: number } | null
@@ -80,7 +82,7 @@ type Props = {
   onSelect: (id: string) => void
 }
 
-export function SpacesMap({ spaces, selectedId, picking, draft, onPick, onSelect }: Props) {
+export function SpacesMap({ spaces, numbers, selectedId, picking, draft, onPick, onSelect }: Props) {
   const [mode, setMode] = useState<Mode>(readMode)
   function changeMode(m: Mode) {
     setMode(m)
@@ -91,9 +93,9 @@ export function SpacesMap({ spaces, selectedId, picking, draft, onPick, onSelect
     // A classe do modo fica no wrapper: o MapContainer não atualiza className depois de montado
     <div className={cn('relative h-full w-full', mode === 'ruas' && 'map-plain')}>
       <MapContainer center={RECIFE} zoom={14} minZoom={11} maxZoom={19} className="h-full w-full">
-        {mode === 'ascii' ? (
+        {mode === 'pixels' ? (
           <>
-            <AsciiTiles />
+            <PixelTiles />
             <TileLayer url={LABELS} attribution={CARTO} subdomains="abcd" maxZoom={19} className="map-labels" />
           </>
         ) : (
@@ -102,37 +104,32 @@ export function SpacesMap({ spaces, selectedId, picking, draft, onPick, onSelect
         <FitContainer />
         <FollowSelected space={spaces.find((s) => s.id === selectedId)} />
         {picking && <ClickToPick onPick={onPick} />}
-        {spaces.map((s, i) => {
+        {spaces.map((s) => {
           const selected = s.id === selectedId
           return (
             <Marker
               key={s.id}
               position={[s.lat, s.lng]}
-              icon={pinIcon(String(i + 1).padStart(2, '0'), statusHex[s.status], selected)}
+              icon={pinIcon(String(numbers.get(s.id) ?? 0).padStart(2, '0'), s.status, selected)}
               zIndexOffset={selected ? 1000 : 0}
               eventHandlers={{ click: () => { if (!picking) onSelect(s.id) } }}
             >
-              <Tooltip direction="top" offset={[0, -8]}>{s.name} · {statusLabel[s.status]}</Tooltip>
+              <Tooltip direction="top" offset={[0, -12]}>{s.name} · {statusLabel[s.status]}</Tooltip>
             </Marker>
           )
         })}
         {draft && <Marker position={[draft.lat, draft.lng]} icon={pinIcon('+', null)} zIndexOffset={2000} interactive={false} />}
       </MapContainer>
 
-      {/* Troca entre o mapa em caracteres e o mapa comum (para achar a rua com calma) */}
-      <div role="group" aria-label="Estilo do mapa" className="absolute top-2.5 right-2.5 z-[1000] flex rounded-full bg-paper p-0.5 font-mono text-[11px] shadow-soft">
-        {(['ascii', 'ruas'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={mode === m}
-            onClick={() => changeMode(m)}
-            className={cn('h-6 rounded-full px-2.5 transition-colors', mode === m ? 'bg-ink-1 text-paper' : 'text-ink-2 hover:bg-hl')}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
+      {/* Troca entre o mapa em pixels e o mapa comum (para achar a rua com calma) */}
+      <Segmented
+        label="Estilo do mapa"
+        size="sm"
+        value={mode}
+        onChange={changeMode}
+        options={[{ value: 'pixels', label: 'pixels' }, { value: 'ruas', label: 'ruas' }]}
+        className="absolute top-3 right-3 z-[1000]"
+      />
     </div>
   )
 }

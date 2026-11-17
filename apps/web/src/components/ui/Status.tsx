@@ -1,88 +1,56 @@
-import type { ReactNode } from 'react'
 import { statusLabel, type SpaceStatus } from '../../api'
 import { cn } from './cn'
 
-// Cada etapa da jornada tem uma faixa de cor chapada (texto escuro por cima)
-export const statusBg: Record<SpaceStatus, string> = {
-  reportado: 'bg-st-reportado',
-  com_proposta: 'bg-st-proposta',
-  em_obra: 'bg-st-obra',
-  adotado: 'bg-st-adotado',
-}
-// Mesmas cores em hex, para o mapa (Leaflet não lê classes)
-export const statusHex: Record<SpaceStatus, string> = {
-  reportado: '#c58f72',
-  com_proposta: '#cdb97e',
-  em_obra: '#a7b3b9',
-  adotado: '#a5ad7c',
-}
-const short: Record<SpaceStatus, string> = { reportado: 'reportado', com_proposta: 'proposta', em_obra: 'obra', adotado: 'adotado' }
-const steps = Object.keys(statusLabel) as SpaceStatus[]
+// A jornada tem quatro etapas; o tom vai do branco ao preto e termina no destaque
+export const statuses = Object.keys(statusLabel) as SpaceStatus[]
+export const statusStep: Record<SpaceStatus, number> = { reportado: 1, com_proposta: 2, em_obra: 3, adotado: 4 }
+export const statusShort: Record<SpaceStatus, string> = { reportado: 'reportado', com_proposta: 'proposta', em_obra: 'em obra', adotado: 'adotado' }
 
-export function StatusTag({ status, className }: { status: SpaceStatus; className?: string }) {
+const tag: Record<SpaceStatus, string> = {
+  reportado: 'bg-st-reportado text-ink-1',
+  com_proposta: 'bg-st-proposta text-ink-1',
+  em_obra: 'bg-st-obra text-white',
+  adotado: 'bg-st-adotado text-ink-1',
+}
+
+// Etiqueta da etapa. A cor nunca vai sozinha: o nome da etapa está sempre escrito.
+// `on` diz a superfície onde ela fica: sobre branco, a de "reportado" (branca) passa para o tom do papel.
+export function StatusTag({ status, on = 'paper', className }: { status: SpaceStatus; on?: 'paper' | 'white'; className?: string }) {
   return (
-    <span className={cn('inline-flex h-5 items-center rounded-full px-2 font-mono text-[10.5px] font-semibold tracking-[0.06em] whitespace-nowrap text-ink-1 uppercase', statusBg[status], className)}>
+    <span className={cn('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap', on === 'white' && status === 'reportado' ? 'bg-paper text-ink-1' : tag[status], className)}>
       {statusLabel[status]}
     </span>
   )
 }
 
-// Jornada em linha: [■ reportado]──[■ proposta]──[□ obra]──[□ adotado]
-export function StatusPath({ status, className }: { status: SpaceStatus; className?: string }) {
-  const current = steps.indexOf(status)
+// Quatro tracinhos: quantas etapas o espaço já andou
+export function StatusMeter({ status, className }: { status: SpaceStatus; className?: string }) {
+  const step = statusStep[status]
   return (
-    <ol aria-label={`Etapa atual: ${statusLabel[status]}`} className={cn('flex flex-wrap items-center gap-y-1 font-mono text-[11.5px]', className)}>
-      {steps.map((st, i) => (
-        <li key={st} aria-current={i === current ? 'step' : undefined} className="flex items-center">
-          {i > 0 && <span aria-hidden className={cn('w-2.5 border-t', i <= current ? 'border-ink-3' : 'border-line')} />}
-          <span
-            className={cn(
-              'rounded-full px-2 py-px',
-              i < current && cn(statusBg[st], 'text-ink-1'),
-              i === current && 'bg-ink-1 text-paper',
-              i > current && 'bg-paper-2 text-ink-3',
-            )}
-          >
-            <span aria-hidden>{i < current ? '■ ' : i === current ? '▸ ' : '□ '}</span>
-            {short[st]}
-          </span>
-        </li>
+    <span role="img" aria-label={`Etapa ${step} de 4: ${statusLabel[status]}`} className={cn('inline-flex shrink-0 gap-[3px]', className)}>
+      {statuses.map((s, i) => (
+        <span key={s} className={cn('h-[5px] w-3 rounded-full', i < step ? 'bg-ink-1' : 'bg-ink-1/15')} />
       ))}
-    </ol>
+    </span>
   )
 }
 
-type BandProps = {
-  n: number
-  title: ReactNode
-  status?: SpaceStatus
-  open?: boolean
-  onToggle?: () => void
-  children?: ReactNode
-  dark?: boolean
-  /** classe do corpo aberto (padrão: alinhado ao título) */
-  bodyClassName?: string
-  id?: string
-}
-
-// Faixa numerada de cor chapada (lista de espaços). Abre para mostrar detalhes.
-export function Band({ n, title, status, open, onToggle, children, dark, bodyClassName, id }: BandProps) {
+// Jornada completa, com o nome de cada etapa (página do espaço)
+export function StatusSteps({ status, className }: { status: SpaceStatus; className?: string }) {
+  const step = statusStep[status]
   return (
-    <div id={id} className="scroll-mt-16">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className={cn(
-          'flex w-full items-center gap-2 px-3 py-2 text-left transition-[filter] hover:brightness-95',
-          dark ? 'bg-ink-1 text-paper' : status ? cn(statusBg[status], 'text-ink-1') : 'bg-paper-2',
-        )}
-      >
-        <sup className="w-5 shrink-0 font-mono text-[10px]">{String(n).padStart(2, '0')}</sup>
-        <span className="min-w-0 flex-1 truncate font-display text-[21px] leading-tight font-medium">{title}</span>
-        <span aria-hidden className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-transform', dark ? 'border-paper' : 'border-ink-1', open && 'rotate-180')}>↓</span>
-      </button>
-      {open && children && <div className={cn('animate-rise bg-paper', bodyClassName ?? 'px-3 py-3 pl-10')}>{children}</div>}
-    </div>
+    <ol aria-label={`Etapa atual: ${statusLabel[status]}`} className={cn('grid grid-cols-4 gap-1.5', className)}>
+      {statuses.map((s, i) => {
+        const reached = i < step, current = i === step - 1
+        return (
+          <li key={s} aria-current={current ? 'step' : undefined} className="flex flex-col gap-1.5">
+            <span className={cn('h-1.5 rounded-full', !reached ? 'bg-ink-1/12' : current && s === 'adotado' ? 'bg-accent' : 'bg-ink-1')} />
+            <span className={cn('text-[12px] leading-tight', current ? 'font-semibold' : reached ? 'text-ink-2' : 'text-ink-3')}>
+              <span className="tabular-nums">{i + 1}</span> {statusShort[s]}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

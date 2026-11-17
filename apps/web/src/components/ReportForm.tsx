@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { createSpace, spaceTypeLabel, type SpaceDetail, type SpaceType } from '../api'
 import { useAuth } from '../auth'
-import { Button, Checkbox, Cursor, Field, Input, Select, Textarea, Window } from './ui'
+import { Button, Checkbox, ErrorText, Field, Icon, Input, Select, Textarea, cn } from './ui'
 import { PhotoPicker } from './PhotoPicker'
 
 type Props = {
   draft: { lat: number; lng: number } | null
   onCreated: (s: SpaceDetail) => void
   onCancel: () => void
+  /** no celular, volta para o mapa para marcar ou ajustar o ponto */
+  onShowMap: () => void
 }
 
-export function ReportForm({ draft, onCreated, onCancel }: Props) {
+export function ReportForm({ draft, onCreated, onCancel, onShowMap }: Props) {
   const { token } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -41,54 +43,51 @@ export function ReportForm({ draft, onCreated, onCancel }: Props) {
   }
 
   return (
-    <Window
-      title="novo reporte"
-      onClose={onCancel}
-      className="max-h-full"
-      footer={
-        <div className="flex items-center justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onCancel}>cancelar</Button>
-          <Button type="submit" form="report-form" glyph="→" loading={busy} disabled={uploading || !draft}>
-            {busy ? 'enviando' : 'enviar reporte'}
-          </Button>
-        </div>
-      }
-    >
-      <form id="report-form" onSubmit={onSubmit} className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-[26px] leading-tight">Reportar um espaço</h2>
-          {/* Passo do mapa: muda quando o ponto é marcado */}
-          <p aria-live="polite" className={`mt-2 rounded-md px-3 py-2 font-mono text-[12px] ${draft ? 'bg-olive-100 text-olive-800' : 'bg-paper-2 text-ink-2'}`}>
-            {draft ? (
-              <>
-                <span aria-hidden>■ </span>ponto marcado em {draft.lat.toFixed(5)}, {draft.lng.toFixed(5)}
-                <span className="block text-ink-2">toque de novo no mapa para ajustar</span>
-              </>
-            ) : (
-              <><span aria-hidden>&gt; </span>toque no mapa para marcar onde fica o espaço <Cursor /></>
-            )}
+    <form onSubmit={onSubmit} className="flex flex-col gap-6">
+      <header className="flex flex-col gap-3">
+        <p className="eyebrow">Novo reporte</p>
+        <h1 className="text-[38px] md:text-[46px]">Reportar um espaço</h1>
+      </header>
+
+      {/* Passo 1: o ponto no mapa */}
+      <div aria-live="polite" className={cn('flex items-center gap-3 rounded-card p-4', draft ? 'bg-white' : 'bg-paper-2')}>
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', draft ? 'bg-accent' : 'bg-white')}>
+          <Icon name={draft ? 'check' : 'pin'} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{draft ? 'Ponto marcado' : 'Marque o ponto no mapa'}</p>
+          <p className="text-[13px] text-ink-3 tabular-nums">
+            {draft ? <>{draft.lat.toFixed(5)}, {draft.lng.toFixed(5)}<span className="max-md:hidden"> · toque no mapa para ajustar</span></> : 'Toque no lugar onde fica o espaço.'}
           </p>
         </div>
-        <Field label="nome">
-          <Input name="name" required minLength={3} maxLength={120} placeholder="Ex.: Praça da Rua do Sol" />
-        </Field>
-        <Field label="tipo">
-          <Select name="type" defaultValue="praca">
-            {Object.entries(spaceTypeLabel).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </Field>
-        <Field label="o que está acontecendo?">
-          <Textarea
-            name="description" required minLength={10} maxLength={2000}
-            placeholder="Lixo, mato alto, pichação, bancos quebrados..."
-          />
-        </Field>
-        <Field label="fotos" optional>
-          <PhotoPicker value={photos} onChange={setPhotos} onBusy={setUploading} />
-        </Field>
-        <Checkbox name="isPublic" defaultChecked label="É um espaço público" description="Praça, calçada, canteiro, terreno da prefeitura..." />
-        {error && <p role="alert" className="text-[15px] text-alert"><span className="font-mono text-[12px] font-bold">! </span>{error}</p>}
-      </form>
-    </Window>
+        <Button variant="secondary" size="sm" className="md:hidden" onClick={onShowMap}>{draft ? 'Ajustar' : 'Abrir mapa'}</Button>
+      </div>
+
+      <Field label="Nome do espaço">
+        <Input name="name" required minLength={3} maxLength={120} placeholder="Ex.: Praça da Rua do Sol" />
+      </Field>
+      <Field label="Tipo">
+        <Select name="type" defaultValue="praca">
+          {Object.entries(spaceTypeLabel).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
+      </Field>
+      <Field label="O que está acontecendo?">
+        <Textarea name="description" required minLength={10} maxLength={2000} placeholder="Lixo, mato alto, pichação, bancos quebrados..." />
+      </Field>
+      <Field label="Fotos" optional>
+        <PhotoPicker value={photos} onChange={setPhotos} onBusy={setUploading} />
+      </Field>
+      <Checkbox name="isPublic" defaultChecked label="É um espaço público" description="Praça, calçada, canteiro, terreno da prefeitura..." />
+
+      {error && <ErrorText>{error}</ErrorText>}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" variant="accent" size="lg" iconRight="arrowRight" loading={busy} disabled={uploading || !draft}>
+          {busy ? 'Enviando' : 'Enviar reporte'}
+        </Button>
+        <Button variant="ghost" size="lg" onClick={onCancel}>Cancelar</Button>
+      </div>
+      {!draft && <p className="-mt-3 text-[13px] text-ink-3">Para enviar, falta marcar o ponto no mapa.</p>}
+    </form>
   )
 }

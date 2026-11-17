@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { photoUrl, uploadPhoto } from '../api'
 import { useAuth } from '../auth'
-import { Spinner } from './ui'
+import { ErrorText, Icon, Spinner } from './ui'
 
 const MAX = 5
 
@@ -34,36 +34,36 @@ export function PhotoPicker({ value, onChange, onBusy }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
         {value.map((url, i) => (
           <div key={url} className="relative">
-            <img src={photoUrl(url)} alt={`Foto ${i + 1}`} className="size-16 rounded-md object-cover" />
+            <img src={photoUrl(url)} alt={`Foto ${i + 1}`} className="size-[72px] rounded-field object-cover" />
             <button
               type="button"
               aria-label={`Remover foto ${i + 1}`}
               onClick={() => onChange(value.filter((u) => u !== url))}
-              className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-ink-1 font-mono text-[12px] text-paper shadow-soft hover:bg-alert"
+              className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full bg-ink-1 text-white hover:bg-[#2c2c2c]"
             >
-              <span aria-hidden>×</span>
+              <Icon name="close" size={12} />
             </button>
           </div>
         ))}
         {Array.from({ length: uploading }).map((_, i) => (
-          <div key={i} className="flex size-16 items-center justify-center rounded-md bg-paper-2 font-mono text-[14px] text-ink-2">
+          <div key={i} className="flex size-[72px] items-center justify-center rounded-field bg-white text-ink-2">
             <Spinner />
           </div>
         ))}
         {value.length + uploading < MAX && (
-          <label className="flex size-16 cursor-pointer flex-col items-center justify-center rounded-md bg-paper-2 font-mono text-ink-2 transition-colors hover:bg-hl hover:text-ink-1 has-focus-visible:outline-2 has-focus-visible:outline-focus">
-            <span aria-hidden className="text-[18px] leading-none">+</span>
-            <span className="text-[10.5px] tracking-[0.06em] uppercase">foto</span>
+          <label className="flex size-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-field bg-white text-ink-2 transition-colors hover:text-ink-1 has-focus-visible:outline-2 has-focus-visible:outline-ink-1">
+            <Icon name="camera" size={22} />
+            <span className="text-[11px] font-medium">Foto</span>
             <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onPick} className="sr-only" />
           </label>
         )}
       </div>
-      <p className="text-[14px] text-ink-3 italic">Até {MAX} fotos, JPG, PNG ou WebP, 5 MB cada.</p>
-      {error && <p role="alert" className="text-[14px] text-alert"><span className="font-mono text-[12px] font-bold">! </span>{error}</p>}
+      <p className="text-[13px] text-ink-3">Até {MAX} fotos, JPG, PNG ou WebP, 5 MB cada.</p>
+      {error && <ErrorText>{error}</ErrorText>}
     </div>
   )
 }

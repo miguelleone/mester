@@ -1,18 +1,14 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
-import { cn } from './cn'
-import { IconButton } from './Button'
-import { Cursor } from './Spinner'
+import { Icon } from './Icon'
 
 type Tone = 'success' | 'error' | 'info'
 type Toast = { id: number; tone: Tone; message: ReactNode }
 
 const ToastContext = createContext<((message: ReactNode, tone?: Tone) => void) | null>(null)
 
-const prefix = { success: ['ok', 'text-olive-400'], error: ['erro', 'text-rust'], info: ['obs', 'text-stone'] } as const
-
 let seq = 0
 
-// Aviso como linha de terminal no rodapé: "> ok  reporte enviado ▍". Some em 5s.
+// Aviso em pílula preta: no topo no celular (embaixo fica a barra de navegação), no rodapé no desktop. Some em 5s.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const dismiss = (id: number) => setToasts((t) => t.filter((x) => x.id !== id))
@@ -28,18 +24,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-[2000] flex flex-col items-center gap-1.5 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="pointer-events-none fixed inset-x-0 z-[2000] flex flex-col items-center gap-2 p-3 max-md:top-14 md:bottom-0 md:pb-5"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
             role={t.tone === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-full bg-ink-1 py-1 pr-1.5 pl-4 font-mono text-[12.5px] text-paper shadow-float animate-rise"
+            className="pointer-events-auto flex max-w-full animate-rise items-center gap-2.5 rounded-full bg-ink-1 py-1.5 pr-1.5 pl-2 text-[14px] font-medium text-white shadow-float"
           >
-            <span aria-hidden className="text-paper/50">&gt;</span>
-            <span className={cn('font-semibold', prefix[t.tone][1])}>{prefix[t.tone][0]}</span>
-            <span className="min-w-0 flex-1">{t.message} <Cursor className="text-olive-400" /></span>
-            <IconButton label="Fechar aviso" glyph="×" onClick={() => dismiss(t.id)} className="text-paper/70 hover:bg-paper/10 hover:text-paper" />
+            <span className={t.tone === 'success' ? 'flex size-7 items-center justify-center rounded-full bg-accent text-ink-1' : 'flex size-7 items-center justify-center rounded-full bg-white/15'}>
+              <Icon name={t.tone === 'success' ? 'check' : t.tone === 'error' ? 'alert' : 'clock'} size={16} />
+            </span>
+            <span className="min-w-0 flex-1 pr-1">{t.message}</span>
+            <button type="button" aria-label="Fechar aviso" onClick={() => dismiss(t.id)} className="flex size-8 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white focus-visible:outline-white">
+              <Icon name="close" size={14} />
+            </button>
           </div>
         ))}
       </div>
